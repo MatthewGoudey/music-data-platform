@@ -38,6 +38,7 @@ LIST_LABELS = {
     "besteveralbums_overall": "BestEverAlbums",
     "billboard_200": "Billboard 200",
     "rym_top_5000": "Rate Your Music",
+    "indie_rock_top_200": "Indie Rock 200",
 }
 
 # Graph connections (docs/graph/COMPANION_SPEC.md section 4)

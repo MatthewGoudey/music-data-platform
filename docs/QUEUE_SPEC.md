@@ -602,3 +602,8 @@ priority Essential. Matt has played other Ratboys records but no session of this
 - 2026-11-08 v27 (Matt: "Can we just replace recent listens with this tab? This does the same job
   better"): the Heard tab takes the place of Recent listens; "Recently finished" (v7) and
   `GET /queue/recent` are gone. A saved Recent listens tab opens Heard.
+- 2026-11-27 v28 (Matt added the list): `indie_rock_top_200`, Matt's indie rock top 200; ranks
+  1-100 from Pitchfork's indie rock list, 101-200 picked with Claude to extend it (the note says
+  which half). `scripts/convert_indie_rock.py` writes it in the shared shape. Goal `canon`,
+  weight 0.8 (between the critics' lists at 1.0 and `claude_canon` at 0.5), ranked, label
+  "Indie Rock 200". No rule changes. Prod: 196 of 200 resolved, 53 heard.
