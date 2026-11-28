@@ -34,7 +34,11 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.62 var(--body); }
-.wrap { max-width: 42rem; margin: 0 auto; padding-inline: 18px; padding-block: 28px 64px; }
+.wrap { max-width: 42rem; margin: 0 auto; padding-inline: 18px; padding-block: max(12px, env(safe-area-inset-top)) 64px; }
+nav.back { display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 18px; font: 500 14px/1 var(--mono); }
+nav.back a { color: var(--lake); text-decoration: none; padding: 12px 0; }
+nav.back a:hover { text-decoration: underline; }
+nav.back.end { margin: 2.5em 0 0; }
 header.mast { border-bottom: 3px solid var(--ink); padding-bottom: 18px; margin-bottom: 8px; }
 .kicker { font: 500 12px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--score); }
 h1 { font: 800 clamp(3.4rem, 15vw, 6.2rem)/.86 var(--display); letter-spacing: .01em; text-transform: uppercase; margin: 10px 0 8px; text-wrap: balance; }
@@ -54,7 +58,7 @@ article li { margin-bottom: .7em; }
 article em { font-style: italic; }
 article blockquote { margin: 1em 0; padding: .2em 0 .2em 1em; border-left: 3px solid var(--lake); color: var(--muted); }
 .srcs { white-space: normal; }
-a.src { display: inline-block; font: 500 10.5px/1 var(--mono); letter-spacing: .02em; color: var(--lake); background: var(--lake-soft); border-radius: 3px; padding: 3px 5px 2px; margin-left: 4px; text-decoration: none; vertical-align: 2px; }
+a.src { display: inline-block; font: 500 12px/1 var(--mono); letter-spacing: .02em; color: var(--lake); background: var(--lake-soft); border-radius: 3px; padding: 3px 5px 2px; margin-left: 4px; text-decoration: none; vertical-align: 2px; }
 a.src:hover, a.src:focus-visible { background: var(--lake); color: var(--surface); }
 a:focus-visible { outline: 2px solid var(--lake); outline-offset: 2px; }
 section.sources { margin-top: 3em; padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; font-size: 15px; }
@@ -69,7 +73,8 @@ html { scroll-behavior: smooth; }
 </style>
 </head>
 <body>
-<div class="wrap">
+<main class="wrap">
+  <nav class="back" aria-label="Back"><a data-href="{{ALBUM}}" href="{{ALBUM}}">← Album page</a><a data-href="/queue" href="/queue">Up next</a></nav>
   <header class="mast">
     <div class="kicker">{{KIND}} · about {{MINUTES}} minutes</div>
     <h1>{{TITLE}}</h1>
@@ -87,6 +92,12 @@ html { scroll-behavior: smooth; }
     <ol>{{PAGES}}</ol>
     <p>Plus {{NCLAIMS}} checked claims from the music graph (MusicBrainz and Discogs credits, and statements read from the pages above); each tag in the text links to its source.</p>
   </section>
-</div>
+  <nav class="back end" aria-label="Back to the album"><a data-href="{{ALBUM}}" href="{{ALBUM}}">← Back to the album page</a><a data-href="/queue" href="/queue">Up next</a></nav>
+</main>
+<script>
+// the back links carry the page token the page was opened with
+const t = new URLSearchParams(location.search).get("t");
+if (t) document.querySelectorAll("a[data-href]").forEach(a => { a.href = `${a.dataset.href}?t=${encodeURIComponent(t)}`; });
+</script>
 </body>
 </html>

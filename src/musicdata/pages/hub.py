@@ -77,7 +77,13 @@ async def entity_page(conn: asyncpg.Connection, entity_id: int, t: str) -> str |
     kind = d["type"]
     attrs = d["attrs"]
     parts = []
-    sub = " · ".join(str(x) for x in (TYPE_WORD.get(kind, kind), attrs.get("area"),
+    word = TYPE_WORD.get(kind, kind)
+    if kind == "person" and any(  # a name with members is a band, whatever the source typed it
+        e["predicate"] == "member_of" and e["direction"] == "in"
+        for e in d["edges"].get("people", [])
+    ):
+        word = "Band"
+    sub = " · ".join(str(x) for x in (word, attrs.get("area"),
                                        attrs.get("year"), attrs.get("disambiguation")) if x)  # fmt: skip
     follow = ""
     if kind in ("person", "artist", "label", "place") and await conn.fetchval(
@@ -87,7 +93,7 @@ async def entity_page(conn: asyncpg.Connection, entity_id: int, t: str) -> str |
         follow = (
             f'<div class="actions"><button class="btn{" play" if not on else ""}" type="button" '
             f'data-follow="{"unfollow" if on else "follow"}">{"Following ✓" if on else "Follow"}</button>'
-            f'<a class="btn" href="{esc(link("/queue", t, profile="following"))}">Open the following queue</a></div>'
+            f'<a class="btn" href="{esc(link("/queue", t, profile="following"))}">Following queue</a></div>'
         )
     parts.append(
         f'<header class="box"><div class="meta">{esc(sub)}</div><h1>{esc(d["name"])}</h1>{follow}</header>'
@@ -296,7 +302,8 @@ async def search_page(conn: asyncpg.Connection, q: str, t: str) -> str:
                 f'<span class="meta">{esc(TYPE_WORD.get(r["type"], r["type"]))}</span></li>'
             )
         lis += await _list_albums(conn, q, t, shown)
-    body = (f'<header class="box"><h1>Search</h1><div class="meta">{esc(q) or "Type a name above."}</div></header>'
-            + (f'<section><div class="box"><ul class="plain">{"".join(lis)}</ul></div></section>' if lis
-               else (f'<p class="lack">Nothing found for “{esc(q)}”.</p>' if q else "")))  # fmt: skip
-    return shell(f"Search · {q}" if q else "Search", body, t)
+    head = (f'<h1 class="sr-only">Search</h1><h2>{len(lis)} result{"s" if len(lis) != 1 else ""} for “{esc(q)}”</h2>'
+            if q else '<h1>Search</h1><p class="lack">Type an album, a person, a band or a song above.</p>')  # fmt: skip
+    body = (head + (f'<section><div class="box"><ul class="plain results">{"".join(lis)}</ul></div></section>' if lis
+                    else (f'<p class="lack">Nothing found for “{esc(q)}”.</p>' if q else "")))  # fmt: skip
+    return shell(f"Search · {q}" if q else "Search", body, t, q=q)

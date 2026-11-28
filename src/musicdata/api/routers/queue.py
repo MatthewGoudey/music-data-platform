@@ -92,12 +92,13 @@ def history_line(
         heard = (
             "every track heard"
             if (tracks_heard or 0) >= track_count
-            else f"{tracks_heard or 0} of {track_count} tracks ever heard"
+            else f"{tracks_heard or 0} of {track_count} tracks heard"
         )
     if full_sessions:
         times = "once" if full_sessions == 1 else f"{full_sessions}×"
         return " · ".join(x for x in (f"Finished {times}", heard) if x)
-    best = f"best {round(float(best_completion or 0) * 100)}%"
+    pct = round(float(best_completion or 0) * 100)
+    best = f"best sitting {pct}%" if pct else ""  # nothing to say before a first sitting
     return " · ".join(x for x in ("Not finished yet", best, heard) if x)
 
 

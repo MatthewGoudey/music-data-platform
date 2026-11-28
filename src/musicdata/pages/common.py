@@ -78,9 +78,9 @@ CSS = """
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 15px; line-height: 1.5; }
 .wrap { max-width: 36rem; margin: 0 auto; padding-inline: 16px; padding-block: max(14px, env(safe-area-inset-top)) 80px; display: grid; gap: 18px; }
 nav.top { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; }
-nav.top a { color: var(--accent); font-weight: 700; text-decoration: none; }
+nav.top a { color: var(--accent); font-weight: 700; text-decoration: none; padding: 8px 0; font-size: 14px; }
 nav.top form { flex: 1; display: flex; gap: 6px; min-width: 12rem; }
-nav.top input { flex: 1; min-width: 0; font: 15px var(--body); padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+nav.top input { flex: 1; min-width: 0; font: 16px var(--body); padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
 h1 { font-family: var(--display); font-weight: 700; font-size: 28px; line-height: 1.12; letter-spacing: -0.02em; margin: 0; overflow-wrap: anywhere; }
 .by { font: 500 17px var(--display); color: var(--muted); }
 .by a { color: inherit; }
@@ -101,7 +101,7 @@ a { color: var(--accent); }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .btn { font: 600 13px var(--body); border: 1px solid var(--line); background: transparent; color: var(--ink); border-radius: 7px; padding: 7px 11px; text-decoration: none; cursor: pointer; }
 .btn.play { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.status { font: 600 11px var(--mono); letter-spacing: .05em; text-transform: uppercase; border-radius: 4px; padding: 2px 6px; background: var(--line); color: var(--ink); }
+.status { font: 600 12px var(--mono); letter-spacing: .05em; text-transform: uppercase; border-radius: 4px; padding: 2px 6px; background: var(--line); color: var(--ink); }
 .status.heard { background: var(--ok-bg); color: var(--ok); }
 .heard-mark { color: var(--ok); font-weight: 700; }
 ol.tracks { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
@@ -111,10 +111,18 @@ ol.tracks .n { font: 600 13px var(--mono); color: var(--muted); text-align: righ
 ol.tracks .len { font: 12px var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
 ol.tracks .notes { grid-column: 2 / -1; font-size: 13px; color: var(--muted); }
 .quote { font-size: 13.5px; color: var(--muted); border-left: 3px solid var(--line); padding-left: 10px; margin-top: 2px; overflow-wrap: anywhere; }
-.src { display: inline-block; font: 500 10.5px/1 var(--mono); color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 3px; padding: 3px 5px 2px; margin-left: 4px; text-decoration: none; vertical-align: 1px; }
+.src { display: inline-block; font: 500 12px/1 var(--mono); color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 3px; padding: 3px 5px 2px; margin-left: 4px; text-decoration: none; vertical-align: 1px; }
 .lack { font-size: 13.5px; color: var(--muted); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+ul.results a { font-weight: 700; text-decoration: none; color: var(--ink); }
+ul.results a:hover { text-decoration: underline; }
 .nowbar { position: sticky; top: 0; z-index: 2; background: var(--hi); color: var(--ink); border-radius: 8px; padding: 6px 10px; font-size: 13px; }
 a:focus-visible, .btn:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.toast { flex-basis: 100%; min-height: 1.4em; font-size: 13px; color: var(--muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.btn.on { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
+@media (pointer: coarse) { .btn, .tab { min-height: 44px; display: inline-flex; align-items: center; }
+  ul.plain { gap: 12px; } .box { padding: 14px 16px; } }
+@media (min-width: 900px) { .wrap { max-width: 44rem; } }
 """
 
 
@@ -127,7 +135,7 @@ SUGGEST_JS = """
 .sg-wrap { position: relative; }
 .sg { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 50; margin: 0; padding: 4px;
   list-style: none; background: var(--surface, #fff); border: 1px solid var(--line, #ccc); border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0,0,0,.18); max-height: 60vh; overflow-y: auto; min-width: 240px; }
+  box-shadow: 0 8px 24px rgba(0,0,0,.18); max-height: 60vh; overflow-y: auto; min-width: min(260px, calc(100vw - 16px)); }
 .sg[hidden] { display: none !important; }
 .sg a { display: block; padding: 8px 10px; border-radius: 7px; text-decoration: none; color: var(--ink, #111); }
 .sg a.on, .sg a:hover { background: var(--hi, rgba(0,0,0,.06)); }
@@ -160,6 +168,9 @@ SUGGEST_JS = """
           box.innerHTML = list.map(s => `<li><a href="${esc(s.href)}"><span class="l">${esc(s.label)}</span>`
             + `<span class="m">${esc(s.meta)}</span></a></li>`).join("");
           box.hidden = !list.length;
+          box.style.left = "0px";
+          const over = box.getBoundingClientRect().right - (window.innerWidth - 8);
+          if (over > 0) box.style.left = `${-over}px`;
         } catch (e) {}
       }, 150);
     });
@@ -178,7 +189,7 @@ SUGGEST_JS = """
 """
 
 
-def shell(title: str, body: str, t: str, *, script: str = "") -> str:
+def shell(title: str, body: str, t: str, *, script: str = "", q: str = "") -> str:
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -190,16 +201,16 @@ def shell(title: str, body: str, t: str, *, script: str = "") -> str:
 <style>{CSS}</style>
 </head>
 <body>
-<div class="wrap">
+<main class="wrap">
 <nav class="top" aria-label="Pages">
   <a href="{esc(link("/queue", t))}">← Up next</a>
   <form action="/pages/search" method="get" role="search">
     <input type="hidden" name="t" value="{esc(t)}">
-    <input type="search" name="q" placeholder="Search albums, people, bands, songs" aria-label="Search">
+    <input type="search" name="q" value="{esc(q)}" placeholder="Search albums, people, bands, songs" aria-label="Search albums, people, bands, songs">
   </form>
 </nav>
 {body}
-</div>
+</main>
 {script}
 <script src="{esc(link("/pages/suggest.js", t))}" defer></script>
 </body>

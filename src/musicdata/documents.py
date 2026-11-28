@@ -46,7 +46,7 @@ def _tags(run: str, citations: dict) -> str:
 
 
 def render(body_md: str, citations: dict, *, title: str, artist: str, facts: list[str],
-           kind: str, checks: dict | None = None) -> str:  # fmt: skip
+           kind: str, checks: dict | None = None, release_group_id: int | None = None) -> str:  # fmt: skip
     body_md = body_md.split("\n## Sources", 1)[0]
     if body_md.startswith("# "):
         body_md = body_md.split("\n", 1)[1] if "\n" in body_md else ""
@@ -94,6 +94,7 @@ def render(body_md: str, citations: dict, *, title: str, artist: str, facts: lis
         "{{KIND}}": KINDS.get(kind, kind), "{{MINUTES}}": str(max(1, round(words / 230))),
         "{{TRACKS}}": nav, "{{PAGES}}": pages_html, "{{NCLAIMS}}": str(len(claims)),
         "{{CHECK}}": html.escape(check_line),
+        "{{ALBUM}}": f"/albums/{release_group_id}/page" if release_group_id else "/queue",
     }  # fmt: skip
     page = TEMPLATE.read_text("utf-8")
     for k, v in fill.items():
@@ -126,6 +127,7 @@ async def document_page(conn: asyncpg.Connection, release_group_id: int, kind: s
     return render(
         r["body_md"] or "", json.loads(r["citations"]), title=r["title"], artist=r["artist"],
         facts=[f for f in facts if f], kind=kind, checks=json.loads(r["checks"]),
+        release_group_id=release_group_id,
     )  # fmt: skip
 
 

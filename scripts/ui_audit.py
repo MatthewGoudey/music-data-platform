@@ -2,7 +2,7 @@
 and Pixel 7, WebKit for iPhone SE and iPhone 15; light and dark; axe-core for accessibility).
 It never presses a queue action. Writes screenshots and results.json to OUT_DIR.
 
-Usage: uv run python scripts/ui_audit.py QUEUE_PAGE_TOKEN OUT_DIR
+Usage: uv run python scripts/ui_audit.py QUEUE_PAGE_TOKEN OUT_DIR [BASE_URL] [DEEP_DIVE_RG]
 Once per laptop: uv run playwright install chromium webkit
 """
 
@@ -14,11 +14,11 @@ from pathlib import Path
 from axe_playwright_python.sync_playwright import Axe
 from playwright.sync_api import sync_playwright
 
-BASE = "https://musicdata-prod.fly.dev"
 T = sys.argv[1]
 OUT = Path(sys.argv[2])
+BASE = sys.argv[3] if len(sys.argv) > 3 else "https://musicdata-prod.fly.dev"
 OUT.mkdir(parents=True, exist_ok=True)
-DOC_RG = 28214
+DOC_RG = int(sys.argv[4]) if len(sys.argv) > 4 else 28214
 
 MEASURE = """() => {
   const vw = document.documentElement.clientWidth;
@@ -109,10 +109,11 @@ with sync_playwright() as p:
             results[-1]["load_s"] = load_s
             album_href = page.locator(".card a.page").first.get_attribute("href")
             if scheme == "light":
-                # the tag tray opens locally only (no request until a tag is pressed)
+                # More and the tag tray open locally only (no request until a tag is pressed)
+                page.locator('.card [data-act="more"]').first.click()
                 page.locator('.card [data-act="tags"]').first.click()
                 shoot(page, f"{tag}--queue-tagtray", full=False)
-                page.locator('.card [data-act="tags"]').first.click()
+                page.locator('.card [data-act="more"]').first.click()
                 # scroll: header hides, infinite list loads more
                 page.evaluate("window.scrollBy(0, 1200)")
                 page.wait_for_timeout(300)

@@ -353,8 +353,9 @@ One phone-width column, albums only:
 2. **Up next**: the `/next` items for the profile. Each card: artist — album (year · type);
    a *why* line naming every list the album is on, one line per list when there are several
    (`V Atlas · C1 Indie twang · Essential · start here`, `Rolling Stone #2`, `1001 Albums`); for revisits, the pool and reason
-   (`spaced · 2nd listen due, last full play 61 days ago`); the existing history line; buttons
-   Play · Pin · Snooze 30 · Snooze 90 · Mark played · Not for me · Tag.
+   in plain words (`Due again · 2nd listen due, last full play 61 days ago`; the pools read Due
+   again, Long time no hear, Unfinished); the existing history line; buttons Play · Pin · Mark
+   played · More, where More opens Snooze 30 days · Snooze 90 days · Tag · Not for me (v29).
 3. **Progress strip** at the foot: heard / total for each list and for the atlas's Core zone,
    from `/gaps`.
 4. **Heard tab** (v26; it replaced Recent listens and `GET /queue/recent` in v27), from `GET /queue/heard`: every album Matt has played through, on a list or
@@ -607,3 +608,14 @@ priority Essential. Matt has played other Ratboys records but no session of this
   which half). `scripts/convert_indie_rock.py` writes it in the shared shape. Goal `canon`,
   weight 0.8 (between the critics' lists at 1.0 and `claude_canon` at 0.5), ranked, label
   "Indie Rock 200". No rule changes. Prod: 196 of 200 resolved, 53 heard.
+- 2026-11-28 v29 (Matt: "implemen t fixes/best practices", answering the UI/UX audit): presentation
+  only, no rule changes. Cards show Play · Pin · Mark played · More (More holds Snooze 30 days,
+  Snooze 90 days, Tag and Not for me); slot badges read New, Revisit, Follow-up, Tastebreaker,
+  Pinned; revisit pools read Due again, Long time no hear, Unfinished; a follow-up's connection
+  lines leave out the one its why line already says; the history line drops "best 0%" and reads
+  "best sitting N%" and "N of M tracks heard". Shows give times as 6:30 PM under the date. Heard
+  rows open the album from anywhere on the row. The page meets 44 px tap targets on touch
+  screens, 12 px minimum text and WCAG contrast; every page has a main landmark. Album pages gain
+  Pin, Snooze 30 days and Mark played with Undo; the deep dive links back to its album and to Up
+  next. `scripts/ui_audit.py` (Playwright and axe-core) checks desktop, iPhone SE, iPhone 15 and
+  Pixel 7, light and dark.

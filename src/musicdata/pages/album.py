@@ -89,6 +89,11 @@ async def heard_counts(conn: asyncpg.Connection, ids: list[int]) -> dict[int, tu
     return {r["who"]: (int(r["n"]), int(r["m"])) for r in rows}
 
 
+def _catalog(c: object) -> bool:
+    """A real catalog number; Discogs writes "none" when a release has none."""
+    return bool(c) and str(c).strip().strip("[]").lower() not in ("none", "n/a", "")
+
+
 def _length(ms: int | None) -> str:
     if not ms:
         return ""
@@ -119,6 +124,40 @@ document.getElementById("walk")?.addEventListener("click", async e => {
   location.href = `/queue?t=${encodeURIComponent(t)}&profile=walk-back`;
 });
 const T = new URLSearchParams(location.search).get("t") || "";
+// Queue actions on the album itself: Pin, Snooze 30 days, Mark played, each with Undo.
+const qa = document.getElementById("queue-actions"), say = document.getElementById("queue-said");
+async function act(path) {
+  const r = await fetch(`${path}${path.includes("?") ? "&" : "?"}t=${encodeURIComponent(T)}`, {method: "POST"});
+  if (!r.ok) throw new Error(String(r.status));
+  return r.json();
+}
+qa?.addEventListener("click", async e => {
+  const b = e.target.closest("button[data-act]");
+  if (!b) return;
+  const rg = qa.dataset.rg, a = b.dataset.act;
+  b.disabled = true;
+  try {
+    if (a === "pin" || a === "unpin") {
+      await act(`/queue/${rg}/${a}`);
+      const on = a === "pin";
+      b.dataset.act = on ? "unpin" : "pin"; b.textContent = on ? "Pinned ✓" : "Pin"; b.classList.toggle("on", on);
+      say.textContent = on ? "Pinned to the top of Up next." : "Unpinned.";
+    } else if (a === "snooze") {
+      await act(`/queue/${rg}/snooze?days=30`);
+      say.innerHTML = 'Snoozed for 30 days. <button class="btn" type="button" data-act="unsnooze">Undo</button>';
+    } else if (a === "unsnooze") {
+      await act(`/queue/${rg}/unsnooze`); say.textContent = "Back in the queue.";
+    } else if (a === "played") {
+      const res = await act(`/queue/${rg}/played`);
+      say.innerHTML = `Marked played. <button class="btn" type="button" data-act="unplay" data-session="${Number(res.session_id)}">Undo</button>`;
+    } else if (a === "unplay") {
+      await act(`/queue/sessions/${b.dataset.session}/undo`); say.textContent = "Undone.";
+    }
+  } catch (err) {
+    say.textContent = `That didn't save (${err.message}). Try again.`;
+  }
+  b.disabled = false;
+});
 let last = "";
 async function poll() {
   if (document.hidden) return;
@@ -158,6 +197,10 @@ async def album_page(conn: asyncpg.Connection, release_group_id: int, t: str) ->
         release_group_id,
     )
     labels = [e for e in edges.get("label", []) if e["predicate"] == "released_by"]
+    pinned = await conn.fetchval(
+        "SELECT pinned_at IS NOT NULL FROM queue_state WHERE release_group_id = $1",
+        release_group_id,
+    )
     stat = ctx.get("stat") or {}
     status = ctx.get("status", "unheard")
     sessions = stat.get("full_sessions") or 0
@@ -199,6 +242,11 @@ async def album_page(conn: asyncpg.Connection, release_group_id: int, t: str) ->
   <div class="actions"><span class="status {esc(status)}">{esc(status_text)}</span>
     <a class="btn play" href="{esc(play_url(ident["artist"], ident["title"]))}" target="_blank" rel="noopener">Play</a>
     <button class="btn" type="button" id="walk" data-rg="{release_group_id}">Walk back</button></div>
+  <div class="actions" id="queue-actions" data-rg="{release_group_id}">
+    <button class="btn{" on" if pinned else ""}" type="button" data-act="{"unpin" if pinned else "pin"}">{"Pinned ✓" if pinned else "Pin"}</button>
+    <button class="btn" type="button" data-act="snooze">Snooze 30 days</button>
+    <button class="btn" type="button" data-act="played">Mark played</button>
+    <div class="toast" id="queue-said" role="status"></div></div>
   <nav class="tabs" aria-label="Album pages"><span class="tab" aria-current="page">Album</span>{tab("deep_dive", "Deep dive")}</nav>
 </header>
 <div class="nowbar" id="nowbar" hidden></div>"""
@@ -218,7 +266,9 @@ async def album_page(conn: asyncpg.Connection, release_group_id: int, t: str) ->
     producers = [c for c in b["album_credits"] + [x for tr in b["tracks"] for x in tr["credits"]]
                  if PRODUCER.search(_roles(c["roles"]))]  # fmt: skip
     if producers:
-        seen: dict[int, dict] = {c["entity_id"]: c for c in producers}
+        seen: dict[str, dict] = {}  # one name once, though two sources gave it two entities
+        for c in producers:
+            seen.setdefault((c["name"] or "").casefold(), c)
         rows.append(("Produced by", ", ".join(
             f'<a href="{esc(link(f"/entities/{c["entity_id"]}/page", t))}">{esc(c["name"])}</a>'
             for c in seen.values())))  # fmt: skip
@@ -244,7 +294,7 @@ async def album_page(conn: asyncpg.Connection, release_group_id: int, t: str) ->
     if labels:
         rows.append(("Label", ", ".join(
             f'<a href="{esc(link(f"/entities/{e["other"]["entity_id"]}/page", t))}">{esc(e["other"].get("name"))}</a>'
-            f'{" " + esc(e["qualifiers"]["catalog"]) if e["qualifiers"].get("catalog") else ""}'
+            f'{" " + esc(e["qualifiers"]["catalog"]) if _catalog(e["qualifiers"].get("catalog")) else ""}'
             for e in labels[:3])))  # fmt: skip
     if rows:
         parts.append(
@@ -281,8 +331,18 @@ async def album_page(conn: asyncpg.Connection, release_group_id: int, t: str) ->
         )
 
     # Who made it
-    people = {}
+    people: dict[int, dict] = {}
+    by_name: dict[str, int] = {}  # the same name from two sources shows once, roles merged
     for c in b["album_credits"]:
+        key = (c["name"] or "").casefold()
+        if key in by_name and by_name[key] != c["entity_id"]:
+            kept = people[by_name[key]]
+            roles = (kept["roles"] if isinstance(kept["roles"], list) else [kept["roles"]]) + (
+                c["roles"] if isinstance(c["roles"], list) else [c["roles"]]
+            )
+            people[by_name[key]] = {**kept, "roles": roles}
+            continue
+        by_name.setdefault(key, c["entity_id"])
         people.setdefault(c["entity_id"], c)
     members = [e for e in edges.get("people", []) if e["predicate"] == "member_of"]
     ids = list(people) + [e["other"]["entity_id"] for e in members if e["other"].get("entity_id")]
@@ -326,8 +386,7 @@ async def album_page(conn: asyncpg.Connection, release_group_id: int, t: str) ->
             )
         for c in conns:
             lis.append(
-                f"<li>{esc(c['text'])} "
-                f'<a href="{esc(link(f"/albums/{c['heard']}/page", t))}">open</a></li>'
+                f'<li><a href="{esc(link(f"/albums/{c['heard']}/page", t))}">{esc(c["text"])}</a></li>'
             )
         parts.append(
             f'<section><h2>Connections</h2><div class="box"><ul class="plain">{"".join(lis)}</ul></div></section>'
@@ -339,13 +398,17 @@ async def album_page(conn: asyncpg.Connection, release_group_id: int, t: str) ->
     for p in b["pages"]:
         seen_urls.add(p["url"])
         reading.append(
-            f'<li><a href="{esc(p["url"])}" target="_blank" rel="noopener">{esc(p.get("title") or p["url"])}</a> <span class="meta">{esc(site(p["url"]))}</span></li>'
+            f'<li><a href="{esc(p["url"])}" target="_blank" rel="noopener">{esc(p.get("title") or p["url"])}</a> <span class="meta">· {esc(site(p["url"]))}</span></li>'
         )
+    shown_sites = {site(p["url"]) for p in b["pages"]}
     for ln in b["links"]:
         if ln["url"] in seen_urls or ln["kind"] in ("musicbrainz", "wikidata", "streaming"):
             continue
+        if site(ln["url"]) in shown_sites:  # one link per site when the link has no title
+            continue
+        shown_sites.add(site(ln["url"]))
         reading.append(
-            f'<li><a href="{esc(ln["url"])}" target="_blank" rel="noopener">{esc(site(ln["url"]))}</a> <span class="meta">{esc(ln["kind"])}</span></li>'
+            f'<li><a href="{esc(ln["url"])}" target="_blank" rel="noopener">{esc(site(ln["url"]))}</a></li>'
         )
     if reading:
         parts.append(
@@ -363,7 +426,7 @@ async def album_page(conn: asyncpg.Connection, release_group_id: int, t: str) ->
             else " Requesting a deep dive fills these in."
         )
         parts.append(
-            f'<section><h2>What the graph lacks</h2><p class="lack">{" ".join(esc(x) for x in lacks)}{esc(tail)}</p></section>'
+            f'<section><h2>Not known yet</h2><p class="lack">{" ".join(esc(x) for x in lacks)}{esc(tail)}</p></section>'
         )
 
     title = f"{ident['title']} · {ident['artist']}"

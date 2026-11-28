@@ -58,7 +58,14 @@ any of these files, and log the change at its bottom.
   No Docker: integration tests run against Neon dev with `--env dev` or `DATABASE_URL` set (ADR 0005).
 - Run any job against an environment from the laptop: `uv run musicdata --env dev --plain-logs <job>`.
 
-## Current state (2026-11-08)
+## Current state (2026-11-28)
+UI pass (queue spec v29): cards show Play · Pin · Mark played · More; plain-word badges and pools;
+album pages carry Pin / Snooze / Mark played; deep dives link back; 44 px touch targets, WCAG
+contrast and main landmarks on every page. `scripts/ui_audit.py <token> <out> [base] [deep-dive rg]`
+screenshots desktop and phones (Playwright: `uv run playwright install chromium webkit` once) and
+runs axe-core. New list `indie_rock_top_200` (spec v28).
+
+## Earlier state (2026-11-08)
 Heard tab (queue spec v26, v27): the Up next page's Heard tab, which replaced Recent listens, lists every album with a full session,
 newest full listen first, with up to three genre chips that filter it (`GET /queue/heard`,
 `ranked_genres` in `queue/genres.py`). In prod since v0.6.8 (2026-11-08).
